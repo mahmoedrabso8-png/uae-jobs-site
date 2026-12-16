@@ -1,0 +1,74 @@
+name: Build & deploy
+
+# The pipeline data behind this site refreshes hourly in gulf-jobs, and the site is a static
+# snapshot of it, so a three-hourly rebuild keeps it current without spending a Pages
+# deployment every hour. Same shape and cadence as the gold-site deploy workflow.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Read the pipeline data (read-only clone)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/mahmoedrabso8-png/gulf-jobs.git "$RUNNER_TEMP/gulf-jobs"
+          cd "$RUNNER_TEMP/gulf-jobs"
+          git sparse-checkout set data
+          ls -l data/jobs.json data/ar-titles.json
+          node -e "const j=require('$RUNNER_TEMP/gulf-jobs/data/jobs.json');console.log('jobs in pipeline:',j.length)"
+
+      - name: Build
+        env:
+          GULF_DATA: ${{ runner.temp }}/gulf-jobs/data
+          BUILD_STAMP: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          node build.mjs
+          test -s docs/build.txt
+          echo "stamp=$(cat docs/build.txt)"
+          echo "pages=$(find docs -name '*.html' | wc -l)"
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy docs --project-name=uaejobs --branch=main
+
+      # A deploy is only done when the public host is serving this run's build. Pages takes a
+      # few seconds to switch over, so this retries; anything else fails the job while the
+      # previous deployment keeps serving.
+      - name: Verify the public host serves this run's build
+        run: |
+          stamp=$(cat docs/build.txt)
+          echo "expecting stamp $stamp"
+          ok=0
+          for i in $(seq 1 30); do
+            served=$(curl -fsS --max-time 20 "https://uaejobs.maelumatii.com/build.txt?cb=$stamp" 2>/dev/null | tr -d '\r\n' || true)
+            echo "attempt $i: served='$served'"
+            if [ "$served" = "$stamp" ]; then ok=1; break; fi
+            sleep 10
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::public host did not serve build $stamp; previous deployment left in place"
+            exit 1
+          fi
+          curl -fsS --max-time 20 "https://uaejobs.maelumatii.com/?cb=$stamp" -o /tmp/home.html
+          grep -q "name=\"build\" content=\"$stamp\"" /tmp/home.html && echo "home page carries the stamp"
+          curl -fsS -o /dev/null -w 'privacy.html http %{http_code}\n' "https://uaejobs.maelumatii.com/privacy.html?cb=$stamp"

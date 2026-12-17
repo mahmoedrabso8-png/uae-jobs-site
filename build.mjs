@@ -526,6 +526,72 @@ ${noindex || STAGING ? '<meta name="robots" content="noindex,nofollow">' : ''}
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADS}" crossorigin="anonymous"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('set',{page_location:location.origin+location.pathname});gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});window.maelumatiiAnalyticsGrant=function(){gtag('consent','update',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'granted'});gtag('js',new Date());gtag('config','G-Q7K73K3F6R',{page_location:location.origin+location.pathname});var g=document.createElement('script');g.async=true;g.src='https://www.googletagmanager.com/gtag/js?id=G-Q7K73K3F6R';document.head.appendChild(g);};
+(function(){
+var K='maelumatii-consent',ID='G-Q7K73K3F6R';
+var L=((document.documentElement.lang||'ar')+'').slice(0,2).toLowerCase();
+var T={
+ar:{t:'نستخدم Google Analytics لنعرف أي الصفحات تفيد القارئ أكثر. لا يُرسل أي شيء قبل موافقتك.',y:'موافق',n:'لا أوافق',link:'إعدادات التحليلات',cur:'اختيارك الحالي: ',none:'لم تختر بعد',g:'موافق',d:'لا أوافق'},
+en:{t:'We use Google Analytics to see which pages readers use. Nothing is sent before you agree.',y:'Agree',n:'No thanks',link:'Analytics settings',cur:'Current choice: ',none:'No choice yet',g:'granted',d:'declined'},
+de:{t:'Wir nutzen Google Analytics, um zu sehen, welche Seiten gelesen werden. Vor Ihrer Zustimmung wird nichts gesendet.',y:'Zustimmen',n:'Ablehnen',link:'Analytics-Einstellungen',cur:'Aktuelle Auswahl: ',none:'Noch keine Auswahl',g:'zugestimmt',d:'abgelehnt'},
+es:{t:'Usamos Google Analytics para ver qué páginas se leen. No se envía nada hasta que aceptes.',y:'Aceptar',n:'Rechazar',link:'Ajustes de analíticas',cur:'Elección actual: ',none:'Aún no hay elección',g:'aceptado',d:'rechazado'}
+};
+var s=T[L]||T.en;
+function cookieVal(){var p=document.cookie.split('; ');for(var i=0;i<p.length;i++){var q=p[i].split('=');if(q[0]===K)return q[1]}return null}
+function cookiesWritable(){try{document.cookie='maelumatii-consent-probe=1;path=/;max-age=60;SameSite=Lax';var ok=document.cookie.indexOf('maelumatii-consent-probe=1')!==-1;document.cookie='maelumatii-consent-probe=;path=/;max-age=0;SameSite=Lax';return ok}catch(e){return false}}
+var canCookie=cookiesWritable();
+/* Resolution order is deliberate: when cookies are writable the cookie is the only source of
+   truth, so a missing or expired cookie means "no choice" and the banner asks again rather than
+   resurrecting an older localStorage answer. localStorage is read only when cookies are blocked.
+   The cookie holds nothing but granted or denied and exists only to remember that answer, which is
+   the strictly-necessary case ePrivacy allows without consent. It covers the analytics tags only;
+   the AdSense tags are not covered by this choice. */
+function readChoice(){if(canCookie){var v=cookieVal();return (v==='granted'||v==='denied')?v:null}try{var l=localStorage.getItem(K);return (l==='granted'||l==='denied')?l:null}catch(e){return null}}
+function saveChoice(v){try{localStorage.setItem(K,v)}catch(e){}if(canCookie){try{document.cookie=K+'='+v+';domain=.maelumatii.com;path=/;max-age=31536000;SameSite=Lax;Secure'}catch(e){}}}
+function clearAnalyticsCookies(){var names=['_ga','_ga_Q7K73K3F6R'],doms=['','domain=.maelumatii.com;','domain='+location.hostname+';'];for(var i=0;i<names.length;i++){for(var j=0;j<doms.length;j++){try{document.cookie=names[i]+'=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/;'+doms[j]}catch(e){}}}}
+function apply(v){
+if(v==='granted'){
+window['ga-disable-'+ID]=false;
+if(window.google_tag_manager){gtag('consent','update',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'granted'})}
+else if(typeof window.maelumatiiAnalyticsGrant==='function'){window.maelumatiiAnalyticsGrant()}
+}else{
+window['ga-disable-'+ID]=true;
+clearAnalyticsCookies();
+}
+}
+var openPanel=null;
+function panel(mode){
+var cur=readChoice();
+var d=document.createElement('div');
+d.setAttribute('role','dialog');d.setAttribute('aria-label',s.t);
+d.setAttribute('dir',(L==='ar'||L==='ur')?'rtl':'ltr');
+d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:2147483000;background:#161616;color:#fff;font:14px/1.5 system-ui,-apple-system,Segoe UI,Tahoma,Arial,sans-serif;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 -2px 12px rgba(0,0,0,.28)';
+var p=document.createElement('span');p.style.cssText='max-width:640px';
+p.textContent=s.t+(mode==='settings'?' '+s.cur+(cur==='granted'?s.g:cur==='denied'?s.d:s.none):'');
+var bs='min-width:104px;padding:8px 16px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;font:inherit;cursor:pointer';
+var b1=document.createElement('button');b1.type='button';b1.style.cssText=bs;b1.textContent=s.y;
+var b2=document.createElement('button');b2.type='button';b2.style.cssText=bs;b2.textContent=s.n;
+b1.onclick=function(){saveChoice('granted');d.remove();apply('granted');};
+b2.onclick=function(){saveChoice('denied');d.remove();apply('denied');};
+d.appendChild(p);d.appendChild(b1);d.appendChild(b2);
+document.body.appendChild(d);
+return d;
+}
+function addFooterLink(){
+var a=document.createElement('a');
+a.href='#';a.textContent=s.link;
+a.style.cssText='display:inline-block;margin:8px 0;font-size:12px;opacity:.75;text-decoration:underline;cursor:pointer';
+a.onclick=function(e){e.preventDefault();if(!document.querySelector('[role=dialog][data-ga-panel]')){var el=panel('settings');if(el)el.setAttribute('data-ga-panel','1');}};
+var f=document.querySelector('footer')||document.body;
+if(f!==document.body&&f.lastElementChild){f.insertBefore(a,f.lastElementChild)}else{f.appendChild(a)}
+}
+function start(){
+var cur=readChoice();
+if(cur)apply(cur);else{var el=panel('banner');if(el)el.setAttribute('data-ga-panel','1')}
+addFooterLink();
+}
+if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+})();</script>
 <link rel="stylesheet" href="/style.css">
 ${jsonld.map((o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n')}
 </head>`;

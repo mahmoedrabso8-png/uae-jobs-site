@@ -549,8 +549,8 @@ ${noindex || STAGING ? '<meta name="robots" content="noindex,nofollow">' : ''}
 var K='maelumatii-consent',ID='G-Q7K73K3F6R';
 var L=((document.documentElement.lang||'ar')+'').slice(0,2).toLowerCase();
 var T={
-ar:{t:'نستخدم Google Analytics لنعرف أي الصفحات تفيد القارئ أكثر. لا يُرسل أي شيء قبل موافقتك.',y:'موافق',n:'لا أوافق',link:'إعدادات التحليلات',cur:'اختيارك الحالي: ',none:'لم تختر بعد',g:'موافق',d:'لا أوافق'},
-en:{t:'We use Google Analytics to see which pages readers use. Nothing is sent before you agree.',y:'Agree',n:'No thanks',link:'Analytics settings',cur:'Current choice: ',none:'No choice yet',g:'granted',d:'declined'},
+ar:{t:'نستخدم Google Analytics على مواقع maelumatii.com. اختيارك هنا يسري على كل مواقع maelumatii.com لمدة سنة، ورابط «إعدادات التحليلات» في التذييل يغيّره أو يسحبه للجميع. لا يُرسل أي شيء قبل موافقتك.',y:'موافق',n:'لا أوافق',link:'إعدادات التحليلات',cur:'اختيارك الحالي: ',none:'لم تختر بعد',g:'موافق',d:'لا أوافق'},
+en:{t:'We use Google Analytics across the maelumatii.com sites. Your choice here applies to all of them for a year, and the "Analytics settings" link in the footer changes or withdraws it for all of them. Nothing is sent before you agree.',y:'Agree',n:'No thanks',link:'Analytics settings',cur:'Current choice: ',none:'No choice yet',g:'granted',d:'declined'},
 de:{t:'Wir nutzen Google Analytics, um zu sehen, welche Seiten gelesen werden. Vor Ihrer Zustimmung wird nichts gesendet.',y:'Zustimmen',n:'Ablehnen',link:'Analytics-Einstellungen',cur:'Aktuelle Auswahl: ',none:'Noch keine Auswahl',g:'zugestimmt',d:'abgelehnt'},
 es:{t:'Usamos Google Analytics para ver qué páginas se leen. No se envía nada hasta que aceptes.',y:'Aceptar',n:'Rechazar',link:'Ajustes de analíticas',cur:'Elección actual: ',none:'Aún no hay elección',g:'aceptado',d:'rechazado'}
 };

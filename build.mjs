@@ -274,7 +274,7 @@ const POLICY = {
 <h2>التحليلات (Google Analytics)</h2>
 <p>يستخدم الموقع Google Analytics لمعرفة الصفحات التي يفتحها الزائرون. التحليلات <strong>متوقفة افتراضياً</strong>: لا يُحمَّل أي شيء ولا تُرسل أي بيانات إلى Google قبل أن تختار «موافق» في شريط الموافقة.</p>
 <ul>
-<li>بعد الموافقة يُرسَل حدث عرض صفحة واحد عند فتح كل صفحة، والعنوان المُرسَل هو النطاق والمسار فقط بدون معاملات الاستعلام (لا يُرسل أي شيء بعد علامة <code>?</code> في العنوان).</li>
+<li>بعد الموافقة يُرسَل حدث عرض صفحة واحد عند فتح كل صفحة، والعنوان المُرسَل هو النطاق والمسار. وإذا وصلت إلى الصفحة عبر رابط يحمل معاملات حملة (<code>utm_source</code> و<code>utm_medium</code> و<code>utm_campaign</code>)، تُرسَل هذه المعاملات الثلاث كما وردت في الرابط، وتُحذف بقية حقول الاستعلام من العنوان. الفلتر يتحقق من صيغة هذه القيم فقط لا من معناها، فلا يعني ذلك أنها لا تستطيع أبداً أن تدل على شخص.</li>
 <li>يُحفظ اختيارك في ملف تعريف ارتباط واحد باسم <code>maelumatii-consent</code> على النطاق <code>.maelumatii.com</code>، فيسري على هذا الموقع وعلى بقية النطاقات الفرعية لشبكة maelumatii.com لمدة سنة، مع التخزين المحلي كبديل إذا كان المتصفح يمنع ملفات تعريف الارتباط.</li>
 <li>التحليلات للقياس فقط: تخزين الإعلانات وبيانات المستخدم لأغراض التخصيص يظل معطلاً فيها.</li>
 <li>للسحب: افتح رابط <strong>«إعدادات التحليلات»</strong> في تذييل الصفحة واختر «لا أوافق»، فيتوقف الوسم فوراً وتُحذف ملفات تعريف الارتباط الخاصة بالتحليلات.</li>
@@ -331,7 +331,7 @@ const POLICY = {
 <h2>Analytics (Google Analytics)</h2>
 <p>This site uses Google Analytics to see which pages readers open. Analytics is <strong>off by default</strong>: nothing is loaded and nothing is sent to Google until you choose "Agree" in the consent banner.</p>
 <ul>
-<li>After you agree, each page you open sends one page_view, and the address sent is the domain and path only, with no query parameters (nothing after the <code>?</code> in the URL).</li>
+<li>After you agree, each page you open sends one page_view, and the address sent is the domain and path. If you arrived through a link that carries campaign parameters (<code>utm_source</code>, <code>utm_medium</code> and <code>utm_campaign</code>), those three are sent exactly as they appeared in the link, and every other query field is removed from the address. The filter checks only the format of those values, not their meaning, so this does not mean they can never identify a person.</li>
 <li>Your choice is stored in one cookie named <code>maelumatii-consent</code> on the <code>.maelumatii.com</code> domain, so it applies to this site and the other maelumatii.com subdomains for one year, with local storage as a fallback when the browser blocks cookies.</li>
 <li>Analytics runs for measurement only: advertising storage and ad personalisation stay denied in it.</li>
 <li>To withdraw, open the <strong>"Analytics settings"</strong> link in the footer and choose "No thanks": the tag stops immediately and the analytics cookies are deleted.</li>

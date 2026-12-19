@@ -132,11 +132,14 @@ try {
   const t = Date.parse(iso);
   if (!Number.isNaN(t)) snapshotAgeH = (Date.now() - t) / 36e5;
 } catch { snapshotAgeH = null; }
-const STALE_H = 12;
+// الحد كان 12 ساعة، والـ guard يعدّها متأخرة عند 4 ساعات: بين الرقمين كانت الصفحة تعرض تاريخًا
+// فقط وهي متأخرة في نظر الحارس (19 Dec، أحمد: طابق الرقمين).
+const STALE_H = 4;
 const staleAge = snapshotAgeH !== null && snapshotAgeH > STALE_H ? Math.floor(snapshotAgeH) : null;
+const staleHoursAr = (n) => (n === 1 ? 'ساعة واحدة' : n === 2 ? 'ساعتين' : n <= 10 ? `${n} ساعات` : `${n} ساعة`);
 const staleNote = (lang) => staleAge === null ? ''
   : lang === 'ar'
-    ? `بيانات هذا البناء عمرها ${staleAge} ساعة، فقد تغيّر ما تراه هنا.`
+    ? `بيانات هذا البناء عمرها ${staleHoursAr(staleAge)}، فقد تغيّر ما تراه هنا.`
     : `This build's data is ${staleAge} hours old, so what you see here may have changed.`;
 
 const curatedRaw = JSON.parse(fs.readFileSync(path.join(ROOT, 'curated.json'), 'utf8'));

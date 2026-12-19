@@ -2,6 +2,7 @@
 // Reads the pipeline data read-only; writes only to ./docs. Zero external dependencies.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -120,6 +121,23 @@ jobs.sort((a, b) => (b.posted || '').localeCompare(a.posted || '') || a.title.lo
 const STAGING = process.env.STAGING === '1';
 const STAMP = process.env.BUILD_STAMP || 'local';
 const updated = jobs.reduce((m, j) => (j.posted > m ? j.posted : m), '') || new Date().toISOString().slice(0, 10);
+
+// The stamp above is the newest posting date, which keeps looking current even when the pipeline
+// behind it has stopped: on 19 Dec the site read a day-old date while the 3-hourly runs were not
+// firing, and nothing told a reader the snapshot was old. The clone's last commit is when this data
+// was published, so when that is older than twelve hours the page says so in plain words (19 Dec, Ahmed).
+let snapshotAgeH = null;
+try {
+  const iso = execFileSync('git', ['-C', path.dirname(DATA), 'log', '-1', '--format=%cI'], { encoding: 'utf8', timeout: 20000 }).trim();
+  const t = Date.parse(iso);
+  if (!Number.isNaN(t)) snapshotAgeH = (Date.now() - t) / 36e5;
+} catch { snapshotAgeH = null; }
+const STALE_H = 12;
+const staleAge = snapshotAgeH !== null && snapshotAgeH > STALE_H ? Math.floor(snapshotAgeH) : null;
+const staleNote = (lang) => staleAge === null ? ''
+  : lang === 'ar'
+    ? `بيانات هذا البناء عمرها ${staleAge} ساعة، فقد تغيّر ما تراه هنا.`
+    : `This build's data is ${staleAge} hours old, so what you see here may have changed.`;
 
 const curatedRaw = JSON.parse(fs.readFileSync(path.join(ROOT, 'curated.json'), 'utf8'));
 const curated = curatedRaw.map((c) => {
@@ -443,6 +461,7 @@ a:hover{text-decoration:underline}
 .bar h2{font-size:18px;margin:0;display:flex;align-items:center;gap:8px}
 .bar h2 .cnt{background:var(--mint);color:var(--brand);border-radius:8px;padding:2px 9px;font-size:13px;font-weight:800}
 .bar .stamp{color:var(--muted);font-size:12.5px}
+.stat-pill .stale{color:#b45309;font-weight:600}
 .list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
 .jcard{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:14px 16px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;box-shadow:var(--shadow);transition:transform .15s,border-color .15s}
 .jcard:hover{transform:translateY(-1px);border-color:var(--brand)}
@@ -779,7 +798,7 @@ ${crumbs.length > 1 ? `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.map(
     <span class="stat-pill"><b>${items.length}</b> ${esc(t.jobs)}</span>
     <span class="stat-pill"><b>${liveEmAll.length}</b> ${lang === 'ar' ? 'إمارات ومدن' : 'Emirates & Cities'}</span>
     <span class="stat-pill"><b>100%</b> ${lang === 'ar' ? 'تقديم مباشر على موقع الشركة' : 'Direct Employer Apply'}</span>
-    <span class="stat-pill">${esc(t.updated)}: <b>${esc(updated)}</b></span>
+    <span class="stat-pill">${esc(t.updated)}: <b>${esc(updated)}</b>${staleAge !== null ? ` <span class="stale">· ${esc(staleNote(lang))}</span>` : ''}</span>
   </div>
   <div class="search-shell">
     <label class="search-bar">

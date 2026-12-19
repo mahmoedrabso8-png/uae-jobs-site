@@ -1,11 +1,13 @@
 name: Build & deploy
 
 # The pipeline data behind this site refreshes hourly in gulf-jobs, and the site is a static
-# snapshot of it, so a three-hourly rebuild keeps it current without spending a Pages
-# deployment every hour. Same shape and cadence as the gold-site deploy workflow.
+# snapshot of it, so a four-hourly rebuild keeps it current without spending a Pages deployment
+# every hour. Four hours is the line the dispatch guard calls this snapshot stale, so the build
+# cadence and the guard now agree instead of the guard firing between builds (19 Dec 2026). The
+# three-hourly schedule was eight fires a day; this is six.
 on:
   schedule:
-    - cron: '23 */3 * * *'
+    - cron: '23 0,4,8,12,16,20 * * *'
   workflow_dispatch:
   push:
     branches: [main]

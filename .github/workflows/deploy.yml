@@ -74,3 +74,17 @@ jobs:
           curl -fsS --max-time 20 "https://uaejobs.maelumatii.com/?cb=$stamp" -o /tmp/home.html
           grep -q "name=\"build\" content=\"$stamp\"" /tmp/home.html && echo "home page carries the stamp"
           curl -fsS -o /dev/null -w 'privacy.html http %{http_code}\n' "https://uaejobs.maelumatii.com/privacy.html?cb=$stamp"
+
+      - name: Restore Google Indexing API state cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/google-indexing-state.json
+          key: uaejobs-google-indexing-${{ github.run_id }}
+          restore-keys: |
+            uaejobs-google-indexing-
+
+      - name: Notify Google Indexing API for new/closed UAE jobs
+        env:
+          GOOGLE_INDEXING_SA_JSON: ${{ secrets.GOOGLE_INDEXING_SA_JSON }}
+          GOOGLE_INDEXING_DAILY_CAP: '90'
+        run: node scripts/google-indexing.mjs

@@ -550,6 +550,7 @@ function head(lang, { title, desc, canonical, alternates, jsonld = [], noindex =
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="build" content="${STAMP}">
+<meta name="google-site-verification" content="OtdPPxckbaYczk95WPlDMmXaSAeyShpoUTQnykp74Qc">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${SITE}${canonical}">
@@ -1216,6 +1217,14 @@ if (STAGING) fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Robots-Tag: n
 else fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n');
 fs.writeFileSync(path.join(OUT, 'ads.txt'), `google.com, pub-1982414703735990, DIRECT, f08c47fec0942fa0\n`);
 fs.writeFileSync(path.join(OUT, 'build.txt'), `${STAMP}\n`);
+fs.writeFileSync(
+  path.join(OUT, 'indexing-jobs.json'),
+  JSON.stringify(
+    allJobs
+      .filter((j) => j.datePosted || j.posted)
+      .map((j) => ({ id: j.id, url: `${SITE}${u.job('ar', j.id)}`, posted: j.datePosted || j.posted, curated: !!j.curated })),
+  ),
+);
 
 const jpCount = allJobs.filter((j) => j.datePosted || j.posted).length;
 console.log(JSON.stringify({

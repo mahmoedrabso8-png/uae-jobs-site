@@ -9,7 +9,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JOBS_FILE = path.join(ROOT, 'docs', 'indexing-jobs.json');
 const CACHE_DIR = path.join(ROOT, '.cache');
 const STATE_FILE = path.join(CACHE_DIR, 'google-indexing-state.json');
-const MAX_PER_DAY = Number(process.env.GOOGLE_INDEXING_DAILY_CAP || 90);
+const MAX_PER_DAY = Number(process.env.GOOGLE_INDEXING_DAILY_CAP || 10);
 
 const rawSa = process.env.GOOGLE_INDEXING_SA_JSON || '';
 if (!rawSa.trim()) {
@@ -61,12 +61,14 @@ async function main() {
   const liveSet = new Set(liveList.map((x) => x.url));
   const today = new Date().toISOString().slice(0, 10);
 
-  let state = { day: today, sentToday: 0, updated: {}, deleted: {} };
+  // Google counts the quota day in Pacific time.
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  let state = { day, sentToday: 0, updated: {}, deleted: {} };
   if (fs.existsSync(STATE_FILE)) {
     try { state = { ...state, ...JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) }; } catch {}
   }
-  if (state.day !== today) {
-    state.day = today;
+  if (state.day !== day) {
+    state.day = day;
     state.sentToday = 0;
   }
 
@@ -77,17 +79,13 @@ async function main() {
   }
 
   const queue = [];
-  // 1. Notify URL_DELETED for previously submitted jobs that closed/disappeared
-  for (const url of Object.keys(state.updated)) {
-    if (!liveSet.has(url) && !state.deleted[url]) {
-      queue.push({ url, type: 'URL_DELETED' });
-    }
-  }
-  // 2. Notify URL_UPDATED for curated & newest active jobs not yet submitted
-  const sorted = [...liveList].sort((a, b) => (b.curated ? 1 : 0) - (a.curated ? 1 : 0) || String(b.posted || '').localeCompare(String(a.posted || '')));
-  for (const item of sorted) {
-    if (queue.length >= remaining) break;
+  // 1. The roles written on this site (the rest are announced by jobs.maelumatii.com, their main copy).
+  for (const item of liveList.filter((x) => x.own)) {
     if (!state.updated[item.url]) queue.push({ url: item.url, type: 'URL_UPDATED' });
+  }
+  // 2. Pages submitted earlier that no longer exist. A page that is still live is never reported as deleted.
+  for (const url of Object.keys(state.updated)) {
+    if (!liveSet.has(url) && !state.deleted[url]) queue.push({ url, type: 'URL_DELETED' });
   }
 
   if (!queue.length) {
@@ -112,7 +110,7 @@ async function main() {
       fail++;
       const txt = await res.text();
       console.error(`google-indexing: ${item.type} ${item.url} -> ${res.status} ${txt.slice(0, 180)}`);
-      if (res.status === 429) break;
+      if (res.status === 429) { if (/per day/i.test(txt)) state.sentToday = MAX_PER_DAY; break; }
     }
   }
 

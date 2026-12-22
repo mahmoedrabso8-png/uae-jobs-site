@@ -9,6 +9,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.GULF_DATA || '/home/sandbox/gulf-jobs/data';
 const OUT = path.join(ROOT, 'docs');
 const SITE = 'https://uaejobs.maelumatii.com';
+const MAIN_JOBS = 'https://jobs.maelumatii.com';
 const ADS = 'ca-pub-1982414703735990';
 const CUTOFF = Date.parse('2026-10-31');
 
@@ -74,12 +75,6 @@ function classifySector(title, company, descArr) {
   return 'admin';
 }
 
-function addDaysIso(isoDate, days) {
-  const ms = Date.parse(isoDate);
-  if (!Number.isFinite(ms)) return '';
-  return new Date(ms + days * 86400000).toISOString().slice(0, 10);
-}
-
 function companyInitials(name) {
   const clean = String(name || 'AE').replace(/[^A-Za-z0-9\u0600-\u06FF\s]/g, '').trim();
   const parts = clean.split(/\s+/).filter(Boolean);
@@ -89,8 +84,16 @@ function companyInitials(name) {
 
 const arTitles = JSON.parse(fs.readFileSync(path.join(DATA, 'ar-titles.json'), 'utf8'));
 const raw = JSON.parse(fs.readFileSync(path.join(DATA, 'jobs.json'), 'utf8'));
+// What gulf-jobs decided about the same ads: ids it does not publish, and corrected employer names. Both
+// files are optional so an older pipeline snapshot still builds.
+const gulfData = (f) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch { return {}; } };
+const COMPANY_NAMES = gulfData('company-names.json');
+const WITHHELD = gulfData('withheld.json');
+const HIDDEN = new Set([...(gulfData('unpublished.json').items || []), ...(WITHHELD.items || [])].map((x) => x.id || x));
+const NOT_REMOTE = new Set(WITHHELD.notRemote || []);
 const jobs = [];
 for (const j of raw) {
+  if (HIDDEN.has(j.id)) continue;
   if (j.countryCode !== 'AE' || j.closed) continue;
   const em = emirateOf(j.city);
   if (!em) continue;
@@ -103,13 +106,13 @@ for (const j of raw) {
     id: j.id,
     title: j.title,
     arTitle: arTitles[j.title] || '',
-    company: j.company,
+    company: COMPANY_NAMES[j.company] || j.company,
     emirate: em,
     sector: classifySector(j.title, j.company, desc),
     city: String(j.city || '').replace(/,?\s*United Arab Emirates\s*$/i, '') || EM[em].en,
     posted: (j.posted || '').slice(0, 10),
     type: j.type || 'دوام كامل',
-    remote: !!j.remote || /remote/i.test(`${j.title} ${j.type || ''}`),
+    remote: !NOT_REMOTE.has(j.id) && (!!j.remote || /\bremote\b/i.test(`${j.title} ${j.type || ''}`)),
     applyUrl: j.applyUrl,
     sourceUrl: j.sourceUrl || '',
     source: j.source || '',
@@ -153,7 +156,9 @@ const curatedRaw = JSON.parse(fs.readFileSync(path.join(ROOT, 'curated.json'), '
 const curated = curatedRaw.map((c) => {
   const descEn = Array.isArray(c.descEn) ? c.descEn : [];
   const descAr = Array.isArray(c.descAr) ? c.descAr : descEn;
-  const pDate = c.datePosted || c.posted || '';
+  // Only the employer's own posting date counts. `posted` in curated.json is the day we checked the ad, so
+  // showing it as the posting date, or sending it to Google as one, would be made up.
+  const pDate = c.datePosted || '';
   return {
     id: c.id,
     title: c.title,
@@ -274,14 +279,14 @@ const FAQS = {
   ar: [
     ['كيف يتم التقديم على الوظائف في موقع وظائف الإمارات؟', 'كل إعلان وظيفة في الموقع يرتبط مباشرة بصفحة التوظيف الرسمية للشركة أو الجامعة أو الفندق المُعلن. لا تحتاج لإنشاء حساب ولا نطلب منك رفع سيرتك الذاتية هنا — اضغط «قدّم الآن على موقع الشركة» للانتقال مباشرة إلى نموذج التقديم الرسمي.'],
     ['هل التقديم عبر الموقع مجاني بالكامل؟', 'نعم، التصفح والتقديم مجانيان 100%. ووفقاً لقانون العمل الإماراتي (وزارة الموارد البشرية والتوطين MOHRE)، يُحظر تحميل العامل أو المتقدم أي رسوم للتوظيف أو استخراج تأشيرة العمل.'],
-    ['كم مرة يتم تحديث الوظائف وإزالة الإعلانات المغلقة؟', 'تُحدَّث بيانات الوظائف من صفحات التوظيف الرسمية للشركات وتُعاد فحصها وإعادة بناء الموقع تلقائياً كل 3 ساعات، بحيث تختفي الوظائف المغلقة وتظهر الشواغر الجديدة أولاً بأول.'],
+    ['كم مرة يتم تحديث الوظائف وإزالة الإعلانات المغلقة؟', 'تُحدَّث بيانات الوظائف من صفحات التوظيف الرسمية للشركات وتُعاد فحصها وإعادة بناء الموقع تلقائياً كل 4 ساعات، بحيث تختفي الوظائف المغلقة وتظهر الشواغر الجديدة أولاً بأول.'],
     ['هل توجد وظائف في دبي وأبوظبي وبقية الإمارات السبع؟', 'نعم، يغطي الموقع الشواغر في دبي، أبوظبي، العين، الشارقة، عجمان، رأس الخيمة، الفجيرة، وأم القيوين، بالإضافة إلى قسم مستقل للوظائف عن بُعد وتصنيف واضح لـ 10 تخصصات مهنية.'],
     ['هل توجد وظائف مخصصة لمواطني دولة الإمارات (التوطين / نافس)؟', 'نعم، العديد من الشركات والجامعات الكبرى تعلن عن شواغر مخصصة لمواطني الدولة ضمن مبادرات التوطين وبرنامج نافس؛ يمكنك البحث بكلمة «مواطني» أو «UAE National» أو «Emirati» في شريط البحث للوصول إليها فوراً.'],
   ],
   en: [
     ['How do I apply for jobs listed on UAE Jobs?', 'Every listing links straight to the employer’s official careers portal (such as Marriott, Air Arabia, universities, and global tech companies in the UAE). There is no account registration here — click "Apply on Employer Site" to submit directly.'],
     ['Is applying through UAE Jobs completely free?', 'Yes, 100% free. Under UAE Labour Law (MOHRE), employers are legally required to cover recruitment and work-visa costs — never pay any agency or individual to apply for a UAE job.'],
-    ['How frequently are listings refreshed and closed roles removed?', 'Our pipeline syncs with official employer career portals and rebuilds the site automatically every 3 hours so expired jobs drop off and new openings surface quickly.'],
+    ['How frequently are listings refreshed and closed roles removed?', 'Our pipeline syncs with official employer career portals and rebuilds the site automatically every 4 hours so expired jobs drop off and new openings surface quickly.'],
     ['Which emirates and sectors are covered?', 'We cover Dubai, Abu Dhabi, Al Ain, Sharjah, Ajman, Ras Al Khaimah, Fujairah, and Umm Al Quwain across 10 core sectors including Tech, Engineering, Healthcare, Finance, Sales, Hospitality, Admin, Education, Logistics, and Legal, plus Remote roles.'],
     ['Can I find Emiratisation / UAE National roles here?', 'Yes. Use the instant search bar with keywords like "UAE National" or "Emirati" to filter Nafis and Emiratisation openings from verified UAE employers.'],
   ],
@@ -321,7 +326,7 @@ const POLICY = {
 <ul>
 <li>لسنا جهة توظيف ولا مكتب استقدام، ولا نتدخل في إجراءات الفرز أو المقابلات أو قرارات التعيين.</li>
 <li>يُعد المحتوى المنشور على صفحة التوظيف الرسمية للشركة هو المرجع الأساسي والمعتمد لأي تفاصيل أو شروط.</li>
-<li>تُحدَّث الإعلانات آلياً كل 3 ساعات، ومع ذلك قد تُغلق بعض الشواغر لدى جهة التوظيف قبل موعد التحديث التالي مباشرة.</li>
+<li>تُحدَّث الإعلانات آلياً كل 4 ساعات، ومع ذلك قد تُغلق بعض الشواغر لدى جهة التوظيف قبل موعد التحديث التالي مباشرة.</li>
 <li>لا يجوز نسخ قاعدة الإعلانات آلياً بغرض إعادة البيع أو الإضرار بتشغيل الموقع.</li>
 </ul>
 <p>للتبليغ عن إعلان مغلق أو طلب تصحيح أو إزالة، تواصل معنا عبر <a href="mailto:info@maelumatii.com">info@maelumatii.com</a>.</p>`,
@@ -334,8 +339,8 @@ const POLICY = {
 <ul>
 <li>تقديم مباشر ومجاني 100% على بوابة الشركة المعلِنة بدون تسجيل أو نماذج وسيطة.</li>
 <li>تغطية شاملة لـ 8 إمارات ومدن و10 قطاعات مهنية، بالإضافة إلى الوظائف عن بُعد.</li>
-<li>فحص وإعادة بناء تلقائي كل 3 ساعات لحذف الشواغر المغلقة وإبراز أحدث الفرص.</li>
-<li>بوابة مستقلة ضمن شبكة <code>maelumatii.com</code> إلى جانب <a href="https://jobs.maelumatii.com/">وظائف الخليج</a> و<a href="https://uaegoldprices.maelumatii.com/">ذهب الإمارات</a>.</li>
+<li>فحص وإعادة بناء تلقائي كل 4 ساعات لحذف الشواغر المغلقة وإبراز أحدث الفرص.</li>
+<li>بوابة مستقلة ضمن شبكة <code>maelumatii.com</code> إلى جانب <a href="https://jobs.maelumatii.com/">وظائف الخليج</a> و<a href="https://www.maelumatii.com/">ذهب الإمارات</a>.</li>
 </ul>
 <p>للاستفسارات والتصحيحات: <a href="mailto:info@maelumatii.com">info@maelumatii.com</a></p>`,
     },
@@ -378,7 +383,7 @@ const POLICY = {
 <ul>
 <li>We are neither an employer nor a recruitment agency and play no role in hiring decisions.</li>
 <li>The employer’s official posting always takes precedence over any summary displayed here.</li>
-<li>Listings refresh automatically every 3 hours; a brief gap may occur if an employer closes a role between rebuilds.</li>
+<li>Listings refresh automatically every 4 hours; a brief gap may occur if an employer closes a role between rebuilds.</li>
 <li>Automated scraping for resale or service disruption is prohibited.</li>
 </ul>
 <p>Report closed or inaccurate listings at <a href="mailto:info@maelumatii.com">info@maelumatii.com</a>.</p>`,
@@ -391,8 +396,8 @@ const POLICY = {
 <ul>
 <li>100% direct apply on employer sites — no middlemen, no sign-up walls, no recruitment fees.</li>
 <li>Organized by 8 emirates/cities, 10 career sectors, and Remote work.</li>
-<li>Rebuilt automatically every 3 hours to remove closed vacancies and highlight fresh postings.</li>
-<li>Independent UAE portal within the <code>maelumatii.com</code> network alongside <a href="https://jobs.maelumatii.com/">Gulf Jobs</a> and <a href="https://uaegoldprices.maelumatii.com/en/">UAE Gold</a>.</li>
+<li>Rebuilt automatically every 4 hours to remove closed vacancies and highlight fresh postings.</li>
+<li>Independent UAE portal within the <code>maelumatii.com</code> network alongside <a href="https://jobs.maelumatii.com/">Gulf Jobs</a> and <a href="https://www.maelumatii.com/en/">UAE Gold</a>.</li>
 </ul>
 <p>Contact us: <a href="mailto:info@maelumatii.com">info@maelumatii.com</a></p>`,
     },
@@ -551,7 +556,7 @@ a:hover{text-decoration:underline}
 .nf{max-width:560px;margin:48px auto;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:28px}`;
 
 // ── Shared Shell ────────────────────────────────────────────────────────────────────────────────
-function head(lang, { title, desc, canonical, alternates, jsonld = [], noindex = false }) {
+function head(lang, { title, desc, canonical, alternates, jsonld = [], noindex = false, mainCopy = '' }) {
   const t = T[lang];
   return `<!doctype html>
 <html lang="${t.lang}" dir="${t.dir}">
@@ -562,9 +567,9 @@ function head(lang, { title, desc, canonical, alternates, jsonld = [], noindex =
 <meta name="google-site-verification" content="OtdPPxckbaYczk95WPlDMmXaSAeyShpoUTQnykp74Qc">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${SITE}${canonical}">
-${alternates.map(([l, h]) => `<link rel="alternate" hreflang="${l === 'ar' ? 'ar-AE' : 'en-AE'}" href="${SITE}${h}">`).join('\n')}
-<link rel="alternate" hreflang="x-default" href="${SITE}${alternates[0][1]}">
+<link rel="canonical" href="${mainCopy || SITE + canonical}">
+${mainCopy ? '' : alternates.map(([l, h]) => `<link rel="alternate" hreflang="${l === 'ar' ? 'ar-AE' : 'en-AE'}" href="${SITE}${h}">`).join('\n')}
+${mainCopy ? '' : `<link rel="alternate" hreflang="x-default" href="${SITE}${alternates[0][1]}">`}
 ${noindex || STAGING ? '<meta name="robots" content="noindex,nofollow">' : ''}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${esc(t.site)}">
@@ -684,7 +689,7 @@ function footer(lang) {
   return `<footer class="foot">
   <nav class="pnav">
     ${POLICY_SLUGS.map((sl) => `<a href="${uPolicy(lang, sl)}">${esc(POLICY_NAV[lang][sl])}</a>`).join('')}
-    <a href="https://uaegoldprices.maelumatii.com/${lang === 'en' ? 'en/' : ''}">${lang === 'ar' ? 'أسعار الذهب في الإمارات' : 'UAE Gold Prices'}</a>
+    <a href="https://www.maelumatii.com/${lang === 'en' ? 'en/' : ''}">${lang === 'ar' ? 'أسعار الذهب في الإمارات' : 'UAE Gold Prices'}</a>
     <a href="https://jobs.maelumatii.com/${lang === 'en' ? 'en/' : ''}">${lang === 'ar' ? 'وظائف الخليج' : 'Gulf Jobs'}</a>
     <a href="https://tools.maelumatii.com/${lang === 'en' ? 'en/' : ''}calc/end-of-service-uae/">${lang === 'ar' ? 'حاسبة نهاية الخدمة بالإمارات' : 'UAE Gratuity Calculator'}</a>
   </nav>
@@ -970,8 +975,11 @@ function jobPage(lang, j) {
   const visibleParas = (j.curated ? ownDesc : j.desc.slice(0, 8)).filter(Boolean);
   const descHtml = visibleParas.map((p) => `<p>${esc(p)}</p>`).join('');
   const schemaDesc = descHtml || `<p>${esc(`${title} — ${j.company} (${em.en}, UAE)`)}</p>`;
-  const postDate = j.datePosted || j.posted || '';
-  const validThrough = postDate ? addDaysIso(postDate, 45) : '';
+  // Every pipeline ad has its main copy on jobs.maelumatii.com, with the full text. This page stays for
+  // readers and names that copy as canonical; only the roles written here (curated) are ours to mark up,
+  // and only when the employer states a posting date. No validThrough: none of them states a closing date.
+  const mainCopy = j.curated ? '' : `${MAIN_JOBS}/jobs/${j.id}`;
+  const postDate = j.curated ? j.datePosted : '';
 
   const posting = postDate ? {
     '@context': 'https://schema.org',
@@ -979,11 +987,9 @@ function jobPage(lang, j) {
     title: j.title,
     description: schemaDesc,
     datePosted: postDate,
-    ...(validThrough ? { validThrough } : {}),
     hiringOrganization: {
       '@type': 'Organization',
       name: j.company,
-      ...(j.sourceUrl ? { sameAs: j.sourceUrl } : {}),
     },
     jobLocation: {
       '@type': 'Place',
@@ -998,7 +1004,6 @@ function jobPage(lang, j) {
     identifier: { '@type': 'PropertyValue', name: j.company, value: j.id },
     directApply: false,
     url: SITE + canonical,
-    ...(j.remote ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: { '@type': 'Country', name: 'AE' } } : {}),
   } : null;
 
   const crumbs = {
@@ -1020,7 +1025,7 @@ function jobPage(lang, j) {
   const shareUrl = encodeURIComponent(fullUrl);
   const metaDesc = `${title} — ${j.company} (${lang === 'ar' ? em.ar : em.en}). ${String(visibleParas[0] || '').slice(0, 115)}`.slice(0, 158);
 
-  return `${head(lang, { title: `${title} — ${j.company} | ${t.site}`, desc: metaDesc, canonical, alternates: alts, jsonld: [posting, crumbs].filter(Boolean) })}
+  return `${head(lang, { title: `${title} — ${j.company} | ${t.site}`, desc: metaDesc, canonical, alternates: alts, jsonld: [posting, crumbs].filter(Boolean), mainCopy })}
 <body>
 ${header(lang, alts, canonical)}
 <nav class="crumbs" aria-label="Breadcrumb">
@@ -1160,7 +1165,7 @@ for (const lang of ['ar', 'en']) {
     const can = u.em(lang, slug);
     write(lang === 'ar' ? `emirate/${slug}.html` : `en/emirate/${slug}.html`, listPage(lang, {
       title: lang === 'ar' ? `وظائف ${emName} اليوم (${byEm[slug].length} وظيفة مباشرة) | ${t.site}` : `Jobs in ${emName}, UAE (${byEm[slug].length} Direct Openings) | ${t.site}`,
-      desc: lang === 'ar' ? `تصفح ${byEm[slug].length} وظيفة شاغرة في ${emName} من صفحات التوظيف الرسمية للشركات مع تقديم مباشر ومجاني وتحديث كل 3 ساعات.` : `Browse ${byEm[slug].length} verified direct-apply jobs in ${emName}, UAE from official employer career portals, refreshed every 3 hours.`,
+      desc: lang === 'ar' ? `تصفح ${byEm[slug].length} وظيفة شاغرة في ${emName} من صفحات التوظيف الرسمية للشركات مع تقديم مباشر ومجاني وتحديث كل 4 ساعات.` : `Browse ${byEm[slug].length} verified direct-apply jobs in ${emName}, UAE from official employer career portals, refreshed every 4 hours.`,
       canonical: can,
       alternates: [['ar', u.em('ar', slug)], ['en', u.em('en', slug)]],
       heading: lang === 'ar' ? `وظائف ${emName} اليوم` : `Jobs in ${emName}, UAE`,
@@ -1208,7 +1213,8 @@ for (const lang of ['ar', 'en']) {
 
   for (const j of allJobs) {
     write(lang === 'ar' ? `job/${j.id}.html` : `en/job/${j.id}.html`, jobPage(lang, j));
-    urls.push([u.job(lang, j.id), j.posted || updated]);
+    // The sitemap lists canonical pages only; the pipeline ads are listed by jobs.maelumatii.com.
+    if (j.curated) urls.push([u.job(lang, j.id), j.posted || j.checked || updated]);
   }
   for (const slug of POLICY_SLUGS) {
     write(lang === 'ar' ? `${slug}.html` : `en/${slug}.html`, policyPage(lang, slug));
@@ -1230,13 +1236,13 @@ fs.writeFileSync(path.join(OUT, 'build.txt'), `${STAMP}\n`);
 fs.writeFileSync(
   path.join(OUT, 'indexing-jobs.json'),
   JSON.stringify(
-    allJobs
-      .filter((j) => j.datePosted || j.posted)
-      .map((j) => ({ id: j.id, url: `${SITE}${u.job('ar', j.id)}`, posted: j.datePosted || j.posted, curated: !!j.curated })),
+    // Every live page, so the notifier can tell a closed job from one that merely has its main copy elsewhere.
+    // `own` marks the only pages worth announcing: roles written here that carry JobPosting.
+    allJobs.map((j) => ({ id: j.id, url: `${SITE}${u.job('ar', j.id)}`, posted: j.posted || '', own: !!(j.curated && j.datePosted) })),
   ),
 );
 
-const jpCount = allJobs.filter((j) => j.datePosted || j.posted).length;
+const jpCount = allJobs.filter((j) => j.curated && j.datePosted).length;
 console.log(JSON.stringify({
   totalJobs: allJobs.length,
   jobPostingEligible: jpCount * 2,

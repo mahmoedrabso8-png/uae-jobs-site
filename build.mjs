@@ -127,11 +127,18 @@ const updated = jobs.reduce((m, j) => (j.posted > m ? j.posted : m), '') || new 
 // firing, and nothing told a reader the snapshot was old. The clone's last commit is when this data
 // was published, so when that is older than twelve hours the page says so in plain words (19 Dec, Ahmed).
 let snapshotAgeH = null;
+// تاريخ تحديث البيانات يأتي من آخر التزام في نسخة البيانات، لا من ساعة البناء: البناء يتأخر بين ٣ و٦ ساعات
+// بينما البيانات تُحدَّث كل ساعتين تقريبًا، فساعة البناء على الشريحة كانت ستقرأ قديمة معظم اليوم (٢٢ ديسمبر).
+// الشريحتان تفصلان ادعاءين: تحديثنا نحن، وأحدث إعلان وصلنا عن جهة العمل.
+const uaeDate = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+let dataRefreshed = null;
 try {
   const iso = execFileSync('git', ['-C', path.dirname(DATA), 'log', '-1', '--format=%cI'], { encoding: 'utf8', timeout: 20000 }).trim();
   const t = Date.parse(iso);
-  if (!Number.isNaN(t)) snapshotAgeH = (Date.now() - t) / 36e5;
+  if (!Number.isNaN(t)) { snapshotAgeH = (Date.now() - t) / 36e5; dataRefreshed = uaeDate(new Date(t)); }
 } catch { snapshotAgeH = null; }
+// لا وقت للبيانات (نسخة بلا git): نعرض تاريخ البناء بدلًا من فراغ، والملاحظة تبقى معطلة.
+if (!dataRefreshed) dataRefreshed = uaeDate(new Date());
 // الحد كان 12 ساعة، والـ guard يعدّها متأخرة عند 4 ساعات: بين الرقمين كانت الصفحة تعرض تاريخًا
 // فقط وهي متأخرة في نظر الحارس (19 Dec، أحمد: طابق الرقمين).
 const STALE_H = 4;
@@ -212,6 +219,7 @@ const T = {
     lede: 'وظائف حقيقية مجمّعة يومياً من صفحات التوظيف الرسمية لجهات العمل في الإمارات السبع والعين. كل إعلان ينقلك مباشرة إلى بوابة الشركة للتقديم المجاني بدون وسطاء.',
     search: 'ابحث بالمسمى الوظيفي، اسم الشركة، أو المدينة (مثال: مهندس، ماريوت، دبي)...',
     all: 'الكل', jobs: 'الوظائف المتاحة', updated: 'آخر تحديث',
+    dataRefreshed: 'حدّثنا البيانات', newestPosting: 'أحدث إعلان وصلنا',
     details: 'التفاصيل والتقديم', posted: 'نُشر', checked: 'تحديث', facts: 'ملخص الوظيفة',
     employer: 'جهة التوظيف', where: 'الإمارة / المدينة', sector: 'التخصص', kind: 'نوع الدوام',
     apply: 'قدّم الآن على موقع الشركة', employerSite: 'التقديم مجاني ومباشر 100% على بوابة التوظيف الرسمية للجهة المعلِنة، ولا نجمع أي بيانات شخصية.',
@@ -239,6 +247,7 @@ const T = {
     lede: 'Verified openings aggregated daily from official employer career portals across all seven emirates and Al Ain. Every listing takes you straight to the company site with zero middlemen.',
     search: 'Search by job title, company, or city (e.g. Engineer, Marriott, Dubai)...',
     all: 'All UAE', jobs: 'Open Positions', updated: 'Updated',
+    dataRefreshed: 'Data refreshed', newestPosting: 'Newest posting we have',
     details: 'View & Apply', posted: 'Posted', checked: 'Verified', facts: 'Job Summary',
     employer: 'Employer', where: 'Emirate / City', sector: 'Sector', kind: 'Employment Type',
     apply: 'Apply on Employer Site', employerSite: 'Applications happen directly on the employer’s official portal — free, with no sign-up or data collection here.',
@@ -802,7 +811,8 @@ ${crumbs.length > 1 ? `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.map(
     <span class="stat-pill"><b>${items.length}</b> ${esc(t.jobs)}</span>
     <span class="stat-pill"><b>${liveEmAll.length}</b> ${lang === 'ar' ? 'إمارات ومدن' : 'Emirates & Cities'}</span>
     <span class="stat-pill"><b>100%</b> ${lang === 'ar' ? 'تقديم مباشر على موقع الشركة' : 'Direct Employer Apply'}</span>
-    <span class="stat-pill">${esc(t.updated)}: <b>${esc(updated)}</b>${staleAge !== null ? ` <span class="stale">· ${esc(staleNote(lang))}</span>` : ''}</span>
+    <span class="stat-pill">${esc(t.dataRefreshed)}: <b>${esc(dataRefreshed)}</b>${staleAge !== null ? ` <span class="stale">· ${esc(staleNote(lang))}</span>` : ''}</span>
+    <span class="stat-pill">${esc(t.newestPosting)}: <b>${esc(updated)}</b></span>
   </div>
   <div class="search-shell">
     <label class="search-bar">

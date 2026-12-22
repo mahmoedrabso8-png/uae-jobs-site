@@ -86,5 +86,6 @@ jobs:
       - name: Notify Google Indexing API for new/closed UAE jobs
         env:
           GOOGLE_INDEXING_SA_JSON: ${{ secrets.GOOGLE_INDEXING_SA_JSON }}
-          GOOGLE_INDEXING_DAILY_CAP: '90'
+          # The project's 200 a day are shared with gulf-jobs, which announces the main copies (185).
+          GOOGLE_INDEXING_DAILY_CAP: '10'
         run: node scripts/google-indexing.mjs

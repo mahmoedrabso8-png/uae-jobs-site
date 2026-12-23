@@ -1,16 +1,13 @@
-name: Build & deploy
+name: Redirect to jobs.maelumatii.com
 
-# The pipeline data behind this site refreshes hourly in gulf-jobs, and the site is a static
-# snapshot of it, so a four-hourly rebuild keeps it current without spending a Pages deployment
-# every hour. Four hours is the line the dispatch guard calls this snapshot stale, so the build
-# cadence and the guard now agree instead of the guard firing between builds (19 Dec 2026). The
-# three-hourly schedule was eight fires a day; this is six.
+# uaejobs.maelumatii.com listed the ads of jobs.maelumatii.com a second time. Since 23 December 2026 its Pages
+# project serves 301 redirects: Arabic pages to their Arabic equivalents, English pages to /en/uae/. The ads written
+# here by hand moved to data/own-jobs.json in gulf-jobs. This runs when the file changes. To bring the separate
+# site back, restore this file from git history (its generator, build.mjs, is still in the repository).
 on:
-  schedule:
-    - cron: '23 0,4,8,12,16,20 * * *'
-  workflow_dispatch:
   push:
     branches: [main]
+    paths: ['.github/workflows/deploy.yml']
 
 permissions:
   contents: read
@@ -23,69 +20,50 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Read the pipeline data (read-only clone)
+      - name: Write the redirects
         run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/mahmoedrabso8-png/gulf-jobs.git "$RUNNER_TEMP/gulf-jobs"
-          cd "$RUNNER_TEMP/gulf-jobs"
-          git sparse-checkout set data
-          ls -l data/jobs.json data/ar-titles.json
-          node -e "const j=require('$RUNNER_TEMP/gulf-jobs/data/jobs.json');console.log('jobs in pipeline:',j.length)"
-
-      - name: Build
-        env:
-          GULF_DATA: ${{ runner.temp }}/gulf-jobs/data
-          BUILD_STAMP: ${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          node build.mjs
-          test -s docs/build.txt
-          echo "stamp=$(cat docs/build.txt)"
-          echo "pages=$(find docs -name '*.html' | wc -l)"
-
+          mkdir -p site
+          J=https://jobs.maelumatii.com
+          {
+            echo "/ $J/country/uae 301"
+            echo "/en $J/en/uae/ 301"
+            echo "/en/ $J/en/uae/ 301"
+            echo "/remote $J/remote/ 301"
+            echo "/en/remote $J/en/uae/ 301"
+            for s in tech engineering healthcare finance sales hospitality admin education logistics; do
+              echo "/sector/$s $J/hub/uae-$s 301"; echo "/en/sector/$s $J/en/uae/$s 301"
+            done
+            for p in privacy terms about contact; do echo "/$p $J/$p 301"; echo "/en/$p $J/$p 301"; done
+            for f in robots.txt ads.txt sitemap.xml; do echo "/$f $J/$f 301"; done
+            # too few ads for a page of its own there
+            echo "/emirate/umm-al-quwain $J/country/uae 301"
+            echo "/en/emirate/umm-al-quwain $J/en/uae/ 301"
+            # filled before the move
+            echo "/job/curated-airarabia-linux $J/city/sharjah 301"
+            echo "/en/job/curated-airarabia-linux $J/en/uae/sharjah 301"
+            echo "/emirate/:slug $J/city/:slug 301"
+            echo "/en/emirate/:slug $J/en/uae/:slug 301"
+            echo "/job/:id $J/jobs/:id 301"
+            echo "/en/job/:id $J/jobs/:id 301"
+            echo "/en/* $J/en/uae/ 301"
+            echo "/* $J/country/uae 301"
+          } > site/_redirects
+          cat site/_redirects
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy docs --project-name=uaejobs --branch=main
-
-      # A deploy is only done when the public host is serving this run's build. Pages takes a
-      # few seconds to switch over, so this retries; anything else fails the job while the
-      # previous deployment keeps serving.
-      - name: Verify the public host serves this run's build
+          command: pages deploy site --project-name=uaejobs --branch=main
+      - name: Check the served redirects
         run: |
-          stamp=$(cat docs/build.txt)
-          echo "expecting stamp $stamp"
-          ok=0
-          for i in $(seq 1 30); do
-            served=$(curl -fsS --max-time 20 "https://uaejobs.maelumatii.com/build.txt?cb=$stamp" 2>/dev/null | tr -d '\r\n' || true)
-            echo "attempt $i: served='$served'"
-            if [ "$served" = "$stamp" ]; then ok=1; break; fi
-            sleep 10
-          done
-          if [ "$ok" != "1" ]; then
-            echo "::error::public host did not serve build $stamp; previous deployment left in place"
-            exit 1
-          fi
-          curl -fsS --max-time 20 "https://uaejobs.maelumatii.com/?cb=$stamp" -o /tmp/home.html
-          grep -q "name=\"build\" content=\"$stamp\"" /tmp/home.html && echo "home page carries the stamp"
-          curl -fsS -o /dev/null -w 'privacy.html http %{http_code}\n' "https://uaejobs.maelumatii.com/privacy.html?cb=$stamp"
-
-      - name: Restore Google Indexing API state cache
-        uses: actions/cache@v4
-        with:
-          path: .cache/google-indexing-state.json
-          key: uaejobs-google-indexing-${{ github.run_id }}
-          restore-keys: |
-            uaejobs-google-indexing-
-
-      - name: Notify Google Indexing API for new/closed UAE jobs
-        env:
-          GOOGLE_INDEXING_SA_JSON: ${{ secrets.GOOGLE_INDEXING_SA_JSON }}
-          # The project's 200 a day are shared with gulf-jobs, which announces the main copies (185).
-          GOOGLE_INDEXING_DAILY_CAP: '10'
-        run: node scripts/google-indexing.mjs
+          check() {
+            for i in $(seq 1 12); do
+              got=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://uaejobs.maelumatii.com$1") || got=failed
+              if [ "$got" = "301 https://jobs.maelumatii.com$2" ]; then echo "ok $1"; return 0; fi
+              sleep 5
+            done
+            echo "FAIL $1: $got"; return 1
+          }
+          check / /country/uae && check /en/ /en/uae/ && check /emirate/dubai /city/dubai \
+            && check /en/sector/tech /en/uae/tech && check /job/curated-marriott-hvac /jobs/curated-marriott-hvac

@@ -45,6 +45,10 @@ jobs:
             echo "/en/emirate/:slug $J/en/uae/:slug 301"
             echo "/job/:id $J/jobs/:id 301"
             echo "/en/job/:id $J/jobs/:id 301"
+            # the new host's own shapes: the page they name exists there, so a request for
+            # one lands on that page instead of falling through to the hub below
+            echo "/city/:slug $J/city/:slug 301"
+            echo "/jobs/:id $J/jobs/:id 301"
             echo "/en/* $J/en/uae/ 301"
             echo "/* $J/country/uae 301"
           } > site/_redirects
@@ -66,4 +70,6 @@ jobs:
             echo "FAIL $1: $got"; return 1
           }
           check / /country/uae && check /en/ /en/uae/ && check /emirate/dubai /city/dubai \
-            && check /en/sector/tech /en/uae/tech && check /job/curated-marriott-hvac /jobs/curated-marriott-hvac
+            && check /en/sector/tech /en/uae/tech && check /job/curated-marriott-hvac /jobs/curated-marriott-hvac \
+            && check /city/ajman /city/ajman && check /jobs/curated-marriott-hvac /jobs/curated-marriott-hvac \
+            && check /no-such-path-check /country/uae
